@@ -1,0 +1,27 @@
+
+docker-build-job:
+  stage: docker
+  image: docker:latest
+  
+  services:
+    - docker:dind
+  
+  variables:
+    DOCKER_DRIVER: overlay2
+    DOCKER_TLS_CERTDIR: ""
+  
+  tags:
+    - docker
+    - sample
+
+  script:
+    - echo "Building the docker image from the Dockerfile"
+    - docker build -t sample_image:latest .
+    - echo "Docker image built successfully"
+
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "push"
+      exists:
+        - Dockerfile
+
+# Docker executor job using dind container
