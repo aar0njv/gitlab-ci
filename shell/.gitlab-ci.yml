@@ -1,0 +1,68 @@
+spec:
+  inputs:
+    environment:
+        default: staging
+    job-stage:
+        default: build
+
+---
+
+include:
+    - local: 'ci/local-test.yml'
+
+default:
+    tags:
+        - shell
+        - sample
+
+variables:
+    PROJ_NAME: "sample_project"
+
+stages:
+    - build
+    - test
+    - deploy
+
+build-job:
+    variables:
+        JOB_NAME: "build_job"
+    stage: build
+    script:
+        - mkdir build
+        - echo "Running in branch $CI_COMMIT_BRANCH for the commit $CI_COMMIT_SHORT_SHA at $CI_COMMIT_TIMESTAMP" > build/app.txt
+        - echo "This is the '$JOB_NAME' for '$PROJ_NAME'"
+        - echo "Done in $[[ inputs.job-stage ]]"
+    artifacts:
+        paths:
+            - build/
+
+docker-build-job:
+  stage: build
+  script:
+    - echo "Building the docker image from the Dockerfile"
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "push"
+      exists:
+        - Dockerfile
+
+
+test-job:
+    stage: test
+    parallel:
+        matrix:
+            - VERSION: ["3.10", "3.11"]
+    script:
+        - echo "Testing in version -  $VERSION"
+    rules:
+        - if: $CI_COMMIT_BRANCH == "test" && $CI_PIPELINE_SOURCE == "push"
+
+deploy-job:
+    stage: deploy
+    dependencies:
+        - build-job
+    script:
+        - cat build/app.txt
+        - echo "Deploying to $[[ inputs.environment ]] stage "
+    rules:
+        - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_COMMIT_BRANCH == "main"
+        
